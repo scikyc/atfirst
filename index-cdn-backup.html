@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2025级外请教师动态预算可视化系统</title>
+<link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/element-plus/dist/index.full.min.js"></script>
+<script src="https://unpkg.com/echarts@5/dist/echarts.min.js"></script>
+<script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+<script src="https://unpkg.com/jspdf/dist/jspdf.umd.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; }
+.header { background: linear-gradient(135deg, #1a73e8, #0d47a1); color: #fff; padding: 20px 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.header h1 { font-size: 22px; font-weight: 600; }
+.header p { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+.alert-bar { margin: 0; }
+.main-container { display: flex; gap: 16px; padding: 16px; max-width: 1600px; margin: 0 auto; }
+.left-panel { width: 320px; flex-shrink: 0; }
+.right-panel { flex: 1; min-width: 0; }
+.control-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.control-card h3 { font-size: 15px; color: #1a73e8; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid #e8e8e8; }
+.param-row { margin-bottom: 14px; }
+.param-label { font-size: 13px; color: #666; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.param-value { font-weight: 600; color: #1a73e8; }
+.college-row { padding: 10px 0; border-bottom: 1px solid #f5f5f5; }
+.college-row:last-child { border-bottom: none; }
+.college-name { font-size: 13px; color: #333; margin-bottom: 4px; }
+.college-name span { color: #999; font-size: 12px; }
+.college-info { font-size: 11px; color: #999; margin-top: 2px; }
+.metrics-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+.metric-card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); text-align: center; transition: all 0.3s; }
+.metric-card:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
+.metric-card .label { font-size: 13px; color: #888; margin-bottom: 8px; }
+.metric-card .value { font-size: 24px; font-weight: 700; color: #1a73e8; }
+.metric-card .value.zero-gap { color: #e53935; }
+.metric-card .unit { font-size: 14px; font-weight: 400; }
+.charts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+.chart-card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+.chart-card h4 { font-size: 14px; color: #333; margin-bottom: 12px; text-align: center; }
+.chart-container { width: 100%; height: 300px; }
+.risk-card { border-radius: 12px; padding: 16px 24px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+.risk-card.high { background: linear-gradient(135deg, #ffebee, #ffcdd2); border-left: 4px solid #e53935; }
+.risk-card.medium { background: linear-gradient(135deg, #fff8e1, #ffecb3); border-left: 4px solid #ff9800; }
+.risk-card.low { background: linear-gradient(135deg, #e8f5e9, #c8e6c9); border-left: 4px solid #4caf50; }
+.risk-card .risk-icon { font-size: 28px; }
+.risk-card .risk-info { flex: 1; }
+.risk-card .risk-level { font-size: 16px; font-weight: 600; }
+.risk-card .risk-desc { font-size: 13px; margin-top: 4px; opacity: 0.8; }
+.risk-card .risk-ratio { font-size: 24px; font-weight: 700; }
+.data-section { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 16px; }
+.data-section h3 { font-size: 15px; color: #1a73e8; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e8e8e8; }
+.btn-group { display: flex; gap: 12px; margin-bottom: 16px; }
+.upload-area { border: 2px dashed #d9d9d9; border-radius: 12px; padding: 30px; text-align: center; background: #fafafa; transition: all 0.3s; cursor: pointer; }
+.upload-area:hover { border-color: #1a73e8; background: #f0f7ff; }
+.upload-area.dragover { border-color: #1a73e8; background: #e8f0fe; }
+.upload-area p { color: #888; margin-top: 8px; font-size: 13px; }
+.upload-area .icon { font-size: 36px; }
+.reset-btn { width: 100%; margin-top: 12px; }
+@media (max-width: 1200px) {
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .charts-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .main-container { flex-direction: column; }
+  .left-panel { width: 100%; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 顶部标题 -->
+  <div class="header">
+    <h1>📊 2025级外请教师动态预算可视化系统</h1>
+    <p>数据来源：教学进程表.docx + 科研处2025.xls（2026-04-30 最终核定版）| 11学院 · 83专业 · 265教师</p>
+  </div>
+
+  <!-- 警告条 -->
+  <el-alert v-if="warningMessage" :title="warningMessage" :type="warningType" show-icon class="alert-bar" closable @close="warningMessage=''"></el-alert>
+
+  <div class="main-container">
+    <!-- 左侧控制面板 -->
+    <div class="left-panel">
+      <!-- 文件上传 -->
+      <div class="control-card">
+        <h3>📁 数据源上传</h3>
+        <div class="upload-area" @click="$refs.fileInput.click()" @dragover.prevent="dragover=true" @dragleave="dragover=false" @drop.prevent="handleDrop" :class="{dragover: dragover}">
+          <div class="icon">📂</div>
+          <div>拖拽文件到此处 或 <strong style="color:#1a73e8">点击上传</strong></div>
+          <p>支持 .xls / .xlsx / .docx 文件</p>
+        </div>
+        <input ref="fileInput" type="file" multiple accept=".xls,.xlsx,.docx" style="display:none" @change="handleFileUpload">
+      </div>
+
+      <!-- 全局参数 -->
+      <div class="control-card">
+        <h3>⚙️ 全局参数</h3>
+        <div class="param-row">
+          <div class="param-label"><span>外请比例</span><span class="param-value">{{(params.externalRatio*100).toFixed(0)}}%</span></div>
+          <el-slider v-model="params.externalRatio" :min="0.05" :max="0.30" :step="0.01" @change="onParamChange"></el-slider>
+        </div>
+        <div class="param-row">
+          <div class="param-label"><span>科研参与比例</span><span class="param-value">{{(params.researchRatio*100).toFixed(0)}}%</span></div>
+          <el-slider v-model="params.researchRatio" :min="0.10" :max="0.50" :step="0.05" @change="onParamChange"></el-slider>
+        </div>
+        <div class="param-row">
+          <div class="param-label"><span>人均科研冲抵学时</span><span class="param-value">{{params.researchOffsetPerPerson}} 学时</span></div>
+          <el-slider v-model="params.researchOffsetPerPerson" :min="50" :max="200" :step="10" @change="onParamChange"></el-slider>
+        </div>
+        <div class="param-row">
+          <div class="param-label"><span>人均授课学时</span><span class="param-value">{{params.teachHoursPerTeacher}} 学时</span></div>
+          <el-slider v-model="params.teachHoursPerTeacher" :min="20" :max="60" :step="2" @change="onParamChange"></el-slider>
+        </div>
+      </div>
+
+      <!-- 学院参数 -->
+      <div class="control-card">
+        <h3>🏫 各学院科研参与人数</h3>
+        <div class="college-row" v-for="(college, idx) in collegeData" :key="idx">
+          <div class="college-name">{{college.name}} <span>（{{college.totalTeachers}}人）</span></div>
+          <el-slider v-model="college.researchParticipants" :min="0" :max="college.totalTeachers" :step="1" @change="onParamChange"></el-slider>
+          <div class="college-info">科研 {{college.researchParticipants}}人 → 冲抵 {{college.researchParticipants * params.researchOffsetPerPerson}}学时</div>
+        </div>
+        <el-button type="primary" @click="resetParams" class="reset-btn" plain>🔄 一键重置</el-button>
+      </div>
+    </div>
+
+    <!-- 右侧结果展示 -->
+    <div class="right-panel">
+      <!-- 核心指标 -->
+      <div class="metrics-grid">
+        <div class="metric-card"><div class="label">实际授课学时</div><div class="value">{{formatNum(summary.totalActual)}}</div></div>
+        <div class="metric-card"><div class="label">外请学时需求</div><div class="value">{{formatNum(summary.totalExternal)}}</div></div>
+        <div class="metric-card"><div class="label">科研冲抵总量</div><div class="value">{{formatNum(summary.totalResearchOffset)}}</div></div>
+        <div class="metric-card"><div class="label">非科研教师人均</div><div class="value" :class="{'zero-gap': summary.nonResearchAvg<200}">{{summary.nonResearchAvg}} <span class="unit">学时</span></div></div>
+        <div class="metric-card"><div class="label">科研覆盖率</div><div class="value" :class="{'zero-gap': !summary.isExternalCoverResearch}">{{summary.researchCoverage}}<span class="unit">%</span></div></div>
+      </div>
+      <div class="metrics-grid" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="metric-card"><div class="label">外请缺口</div><div class="value">{{formatNum(summary.totalGap)}}</div></div>
+        <div class="metric-card"><div class="label">需外请教师</div><div class="value">{{summary.totalExternalTeachers}} <span class="unit">人</span></div></div>
+        <div class="metric-card"><div class="label">非科研教师</div><div class="value">{{summary.totalNonResearchTeachers}} <span class="unit">/ {{summary.totalTeachers}}人</span></div></div>
+      </div>
+
+      <!-- 风险预警 -->
+      <div class="risk-card" :class="riskLevel.class">
+        <div class="risk-icon">{{riskLevel.icon}}</div>
+        <div class="risk-info">
+          <div class="risk-level">{{riskLevel.text}}</div>
+          <div class="risk-desc">{{riskLevel.desc}}</div>
+        </div>
+        <div class="risk-ratio">
+          <div>外请覆盖: {{summary.isExternalCoverResearch ? '≥科研' : '<科研'}}</div>
+          <div style="font-size:13px">非科研人均: {{summary.nonResearchAvg}}</div>
+        </div>
+      </div>
+
+      <!-- 图表 -->
+      <div class="charts-grid">
+        <div class="chart-card"><h4>各学院外请 vs 科研冲抵</h4><div class="chart-container" ref="barChart"></div></div>
+        <div class="chart-card"><h4>各学院外请缺口占比</h4><div class="chart-container" ref="pieChart"></div></div>
+        <div class="chart-card"><h4>调整趋势（最近20次）</h4><div class="chart-container" ref="lineChart"></div></div>
+      </div>
+
+      <!-- 学院明细表 -->
+      <div class="data-section">
+        <h3>📋 各学院明细数据</h3>
+        <el-table :data="collegeResults" border stripe style="width:100%" size="small">
+          <el-table-column prop="name" label="学院名称" min-width="140"></el-table-column>
+          <el-table-column prop="totalTeachers" label="教师总数" width="80" align="center"></el-table-column>
+          <el-table-column label="实际授课" width="90" align="center">
+            <template #default="{row}">{{formatNum(row.actualHours)}}</template>
+          </el-table-column>
+          <el-table-column label="外请学时" width="90" align="center">
+            <template #default="{row}">{{formatNum(row.externalHours)}}</template>
+          </el-table-column>
+          <el-table-column prop="researchParticipants" label="科研参与" width="80" align="center"></el-table-column>
+          <el-table-column label="冲抵学时" width="90" align="center">
+            <template #default="{row}">{{formatNum(row.researchOffset)}}</template>
+          </el-table-column>
+          <el-table-column label="外请缺口" width="90" align="center">
+            <template #default="{row}">{{formatNum(row.gap)}}</template>
+          </el-table-column>
+          <el-table-column label="需外请" width="70" align="center">
+            <template #default="{row}">{{row.externalTeachers}}</template>
+          </el-table-column>
+          <el-table-column label="非科研人均" width="90" align="center">
+            <template #default="{row}"><span :style="{color: row.nonResearchAvg >= 200 ? '#4caf50' : '#e53935', fontWeight: 'bold'}">{{row.nonResearchAvg}}</span></template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 历史记录 -->
+      <div class="data-section">
+        <h3>📝 历史调整记录（最近20条）</h3>
+        <el-table :data="history" border stripe style="width:100%" size="small">
+          <el-table-column prop="time" label="调整时间" width="170"></el-table-column>
+          <el-table-column label="外请比例" width="80" align="center">
+            <template #default="{row}">{{(row.externalRatio*100).toFixed(0)}}%</template>
+          </el-table-column>
+          <el-table-column label="科研比例" width="80" align="center">
+            <template #default="{row}">{{(row.researchRatio*100).toFixed(0)}}%</template>
+          </el-table-column>
+          <el-table-column label="冲抵上限" width="80" align="center">
+            <template #default="{row}">{{row.offsetPerPerson}}</template>
+          </el-table-column>
+          <el-table-column label="人均授课" width="80" align="center">
+            <template #default="{row}">{{row.teachHours}}</template>
+          </el-table-column>
+          <el-table-column label="需外请" width="70" align="center">
+            <template #default="{row}">{{row.externalTeachers}}</template>
+          </el-table-column>
+          <el-table-column label="非科研人均" width="80" align="center">
+            <template #default="{row}"><span :style="{color: row.nonResearchAvg >= 200 ? '#4caf50' : '#e53935'}">{{row.nonResearchAvg}}</span></template>
+          </el-table-column>
+          <el-table-column label="科研覆盖" width="80" align="center">
+            <template #default="{row}">{{row.researchCoverage}}%</template>
+          </el-table-column>
+          <el-table-column label="风险等级" width="80" align="center">
+            <template #default="{row}">
+              <el-tag :type="row.riskLevel==='high'?'danger':row.riskLevel==='medium'?'warning':'success'" size="small">
+                {{row.riskLevel==='high'?'高':row.riskLevel==='medium'?'中':'低'}}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 导出按钮 -->
+      <div class="btn-group">
+        <el-button type="primary" @click="exportExcel" size="large">📥 导出 Excel</el-button>
+        <el-button type="success" @click="exportPDF" size="large">📥 导出 PDF</el-button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, reactive, computed, ref, onMounted, watch, nextTick } = Vue;
+
+// 学院基准数据
+// 注意：researchParticipants 初始值严格按公式 ⌊教师数 × 科研参与比例(20%)⌋ 计算
+const DEFAULT_COLLEGES = [
+  { name: "化妆品与艺术设计学院", totalTeachers: 29, totalHours: 21520, internshipHours: 3120 },
+  { name: "食品学院",             totalTeachers: 25, totalHours: 19898, internshipHours: 3120 },
+  { name: "管理学院",             totalTeachers: 28, totalHours: 12026, internshipHours: 1170 },
+  { name: "中医保健学院",         totalTeachers: 21, totalHours: 12686, internshipHours: 2730 },
+  { name: "医疗器械学院",         totalTeachers: 23, totalHours: 11798, internshipHours: 1950 },
+  { name: "健康管理与生物技术学院",totalTeachers: 31, totalHours: 11628, internshipHours: 1950 },
+  { name: "中药学院",             totalTeachers: 22, totalHours: 11358, internshipHours: 1950 },
+  { name: "护理学院",             totalTeachers: 20, totalHours: 11140, internshipHours: 2730 },
+  { name: "药学院",               totalTeachers: 25, totalHours: 9744,  internshipHours: 1950 },
+  { name: "制药工程学院",         totalTeachers: 19, totalHours: 9228,  internshipHours: 1560 },
+  { name: "软件学院",             totalTeachers: 22, totalHours: 8510,  internshipHours: 2340 }
+].map(c => ({
+  ...c,
+  researchParticipants: Math.floor(c.totalTeachers * 0.20) // 严格按公式初始化
+}));
+
+// 默认参数
+const DEFAULT_PARAMS = {
+  externalRatio: 0.15,
+  researchRatio: 0.20,
+  researchOffsetPerPerson: 100,
+  teachHoursPerTeacher: 40
+};
+
+createApp({
+  setup() {
+    const fileInput = ref(null);
+    const dragover = ref(false);
+    const warningMessage = ref('');
+    const warningType = ref('warning');
+    const barChart = ref(null);
+    const pieChart = ref(null);
+    const lineChart = ref(null);
+    let barInstance = null, pieInstance = null, lineInstance = null;
+
+    // 参数
+    const params = reactive({ ...DEFAULT_PARAMS });
+
+    // 学院数据（researchParticipants 已由 DEFAULT_COLLEGES 按公式初始化）
+    const collegeData = reactive(DEFAULT_COLLEGES.map(c => ({ ...c })));
+
+    // 历史记录
+    const history = reactive([]);
+    const historyCounter = ref(0);
+
+    // 计算核心指标
+    const summary = computed(() => {
+      const results = collegeData.map(c => {
+        const actualHours = c.totalHours - c.internshipHours;
+        const researchOffset = c.researchParticipants * params.researchOffsetPerPerson;
+        const externalHours = Math.floor(actualHours * params.externalRatio);
+        const gap = externalHours; // 外请缺口 = 外请学时
+        const externalTeachers = Math.ceil(gap / params.teachHoursPerTeacher);
+        const avgTeachHours = externalTeachers > 0 ? Math.ceil(gap / externalTeachers) : 0;
+        // 学院非科研教师人均 = (实际授课 - 外请 + 科研冲抵) / (教师数 - 科研参与人数)
+        const nonResearchTeachers = c.totalTeachers - c.researchParticipants;
+        const nonResearchAvg = nonResearchTeachers > 0 ? Math.round((actualHours - externalHours + researchOffset) / nonResearchTeachers) : 0;
+        return { ...c, actualHours, researchOffset, externalHours, gap, externalTeachers, avgTeachHours, nonResearchTeachers, nonResearchAvg };
+      });
+
+      const totalActual = results.reduce((s, r) => s + r.actualHours, 0);
+      const totalExternal = Math.floor(totalActual * params.externalRatio);
+      const totalResearchOffset = results.reduce((s, r) => s + r.researchOffset, 0);
+      const totalGap = totalExternal; // 外请缺口 = 外请学时
+      const totalExternalTeachers = Math.ceil(totalGap / params.teachHoursPerTeacher);
+      const totalTeachers = results.reduce((s, r) => s + r.totalTeachers, 0);
+      const totalResearchParticipants = results.reduce((s, r) => s + r.researchParticipants, 0);
+      const totalNonResearchTeachers = totalTeachers - totalResearchParticipants;
+      // 非科研专任教师人均 = (实际授课 - 外请 + 科研冲抵) / 非科研教师数
+      const nonResearchAvg = totalNonResearchTeachers > 0 ? Math.round((totalActual - totalExternal + totalResearchOffset) / totalNonResearchTeachers) : 0;
+      const riskRatio = totalTeachers > 0 ? totalExternalTeachers / totalTeachers : 0;
+      // 科研冲抵覆盖率 = 科研冲抵 / 外请学时
+      const researchCoverage = totalExternal > 0 ? (totalResearchOffset / totalExternal * 100).toFixed(1) : '100.0';
+      // 外请覆盖是否≥科研冲抵
+      const isExternalCoverResearch = totalExternal >= totalResearchOffset;
+
+      return { results, totalActual, totalExternal, totalResearchOffset, totalGap, totalExternalTeachers, totalTeachers, totalResearchParticipants, totalNonResearchTeachers, nonResearchAvg, riskRatio, researchCoverage, isExternalCoverResearch };
+    });
+
+    const collegeResults = computed(() => summary.value.results);
+
+    // 风险等级（按新规则：外请覆盖vs科研冲抵 + 非科研专任教师人均）
+    const riskLevel = computed(() => {
+      const r = summary.value;
+      const nr = r.nonResearchAvg;
+      const cover = r.isExternalCoverResearch;
+      // 🔴 高风险：非科研人均>600 → 任何情况下都是高风险
+      if (nr > 600) {
+        return { class: 'high', icon: '🔴', text: '高风险', desc: '教师负荷严重超标，紧急调整' };
+      }
+      // 🟡 中风险：非科研人均>500 → 任何情况下至少中风险
+      if (nr > 500) {
+        return { class: 'medium', icon: '🟡', text: '中风险', desc: '教师负荷偏高，需关注' };
+      }
+      // 🟢 低风险：非科研人均≥400 且 外请≥科研 → 外请充分，教师负荷达标
+      if (nr >= 400 && cover) {
+        return { class: 'low', icon: '🟢', text: '低风险', desc: '外请充分，教师负荷达标' };
+      }
+      // 🟡 中风险：非科研人均 400-500 但 外请<科研 → 教师负荷偏高，需关注
+      if (nr >= 400 && nr <= 500) {
+        return { class: 'medium', icon: '🟡', text: '中风险', desc: '教师负荷偏高，需关注' };
+      }
+      // 🟡 中风险：非科研人均<400 → 教学负荷不足
+      return { class: 'medium', icon: '🟡', text: '中风险', desc: '非科研人均' + nr + '学时<400，教学负荷不足' };
+    });
+
+    // 格式化数字
+    function formatNum(n) { return n != null ? n.toLocaleString('zh-CN') : '0'; }
+
+    // 跟踪上一次的科研参与比例，用于检测联动变化
+    let lastResearchRatio = params.researchRatio;
+
+    // 参数变更（防抖）
+    let debounceTimer = null;
+    function onParamChange() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        // 科研参与比例变化 → 联动重算各学院科研参与人数
+        if (params.researchRatio !== lastResearchRatio) {
+          collegeData.forEach(c => {
+            c.researchParticipants = Math.floor(c.totalTeachers * params.researchRatio);
+          });
+          lastResearchRatio = params.researchRatio;
+        }
+        if (history.length >= 20) history.shift();
+        const rl = riskLevel.value;
+        history.push({
+          time: new Date().toLocaleString('zh-CN'),
+          externalRatio: params.externalRatio,
+          researchRatio: params.researchRatio,
+          offsetPerPerson: params.researchOffsetPerPerson,
+          teachHours: params.teachHoursPerTeacher,
+          externalTeachers: summary.value.totalExternalTeachers,
+          nonResearchAvg: summary.value.nonResearchAvg,
+          researchCoverage: summary.value.researchCoverage,
+          riskLevel: rl.class === 'high' ? 'high' : rl.class === 'medium' ? 'medium' : 'low'
+        });
+        updateCharts();
+      }, 300);
+    }
+
+    // 重置参数
+    function resetParams() {
+      Object.assign(params, { ...DEFAULT_PARAMS });
+      collegeData.forEach(c => {
+        c.researchParticipants = Math.floor(c.totalTeachers * params.researchRatio); // 严格按公式重置
+      });
+      lastResearchRatio = params.researchRatio;
+      history.length = 0;
+      historyCounter.value = 0;
+      updateCharts();
+    }
+
+    // 初始化图表
+    function initCharts() {
+      if (barChart.value) barInstance = echarts.init(barChart.value);
+      if (pieChart.value) pieInstance = echarts.init(pieChart.value);
+      if (lineChart.value) lineInstance = echarts.init(lineChart.value);
+      updateCharts();
+    }
+
+    // 更新图表
+    function updateCharts() {
+      const results = summary.value.results;
+      if (!barInstance || !pieInstance || !lineInstance) return;
+
+      // 柱状图
+      barInstance.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { data: ['外请需求', '科研冲抵'], bottom: 0 },
+        grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+        xAxis: { type: 'category', data: results.map(r => r.name.length > 6 ? r.name.slice(0, 6) + '…' : r.name), axisLabel: { rotate: 30, interval: 0, fontSize: 10 } },
+        yAxis: { type: 'value', name: '学时' },
+        series: [
+          { name: '外请需求', type: 'bar', data: results.map(r => r.externalHours), itemStyle: { color: '#1a73e8' } },
+          { name: '科研冲抵', type: 'bar', data: results.map(r => r.researchOffset), itemStyle: { color: '#34a853' } }
+        ]
+      });
+
+      // 饼图
+      const gapData = results.filter(r => r.gap > 0).map(r => ({ name: r.name.length > 6 ? r.name.slice(0, 6) + '…' : r.name, value: r.gap }));
+      if (gapData.length === 0) {
+        pieInstance.setOption({
+          title: { text: '科研冲抵已完全覆盖', left: 'center', top: 'center', textStyle: { color: '#4caf50', fontSize: 16 } },
+          series: [{ type: 'pie', radius: [0, 0], data: [] }]
+        });
+      } else {
+        pieInstance.setOption({
+          tooltip: { trigger: 'item', formatter: '{b}: {c}学时 ({d}%)' },
+          series: [{ type: 'pie', radius: ['40%', '70%'], avoidLabelOverlap: false, label: { fontSize: 10 }, data: gapData }]
+        });
+      }
+
+      // 折线图 - 非科研专任教师人均趋势（安全线200/250/300）
+      lineInstance.setOption({
+        tooltip: { trigger: 'axis', formatter: (p) => {
+          if (!history[p[0].dataIndex]) return p[0].name + ': 无数据';
+          const h = history[p[0].dataIndex];
+          return p[0].name + '<br/>非科研人均: ' + h.nonResearchAvg + '学时<br/>需外请: ' + h.externalTeachers + '人<br/>外请比例: ' + (h.externalRatio*100).toFixed(0) + '%<br/>科研比例: ' + (h.researchRatio*100).toFixed(0) + '%<br/>冲抵上限: ' + h.offsetPerPerson + '学时';
+        }},
+        grid: { left: '3%', right: '4%', bottom: '10%', top: '10%', containLabel: true },
+        xAxis: { type: 'category', data: history.map((_, i) => '第' + (i + 1) + '次'), axisLabel: { fontSize: 10 } },
+        yAxis: { type: 'value', name: '非科研教师人均学时' },
+        series: [
+          { name: '非科研人均', type: 'line', data: history.map(h => h.nonResearchAvg), smooth: true, itemStyle: { color: '#1a73e8' },
+            markLine: {
+              data: [{ yAxis: 200, name: '安全线' }, { yAxis: 250, name: '中风险线' }, { yAxis: 300, name: '高风险线' }],
+              label: { formatter: (p) => p.name },
+              lineStyle: { type: 'dashed' },
+              symbol: 'none'
+            }
+          }
+        ]
+      });
+    }
+
+    // 文件处理
+    function handleFileUpload(e) { processFiles(e.target.files); }
+    function handleDrop(e) { dragover.value = false; processFiles(e.dataTransfer.files); }
+
+    async function processFiles(files) {
+      if (!files || files.length === 0) return;
+      for (const file of files) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        try {
+          if (ext === 'xls' || ext === 'xlsx') {
+            const buf = await file.arrayBuffer();
+            const wb = XLSX.read(buf, { type: 'array' });
+            // 尝试提取教师数据
+            wb.SheetNames.forEach(sn => {
+              const ws = wb.Sheets[sn];
+              const data = XLSX.utils.sheet_to_json(ws);
+              if (data.length > 0) parseTeacherData(data);
+            });
+          } else if (ext === 'docx') {
+            const buf = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer: buf });
+            parseDocxData(result.value);
+          }
+        } catch (e) {
+          console.error('解析失败:', file.name, e);
+        }
+      }
+      warningMessage.value = '✅ 已处理 ' + files.length + ' 个文件';
+      warningType.value = 'success';
+      updateCharts();
+    }
+
+    function parseTeacherData(data) {
+      // 尝试匹配学院和教师数
+      data.forEach(row => {
+        for (const key of Object.keys(row)) {
+          const val = String(row[key]);
+          DEFAULT_COLLEGES.forEach(c => {
+            if (val.includes(c.name.replace('学院', ''))) {
+              const numKey = Object.keys(row).find(k => typeof row[k] === 'number');
+              if (numKey) c.totalTeachers = row[numKey];
+            }
+          });
+        }
+      });
+    }
+
+    function parseDocxData(text) {
+      // 简单文本解析，匹配学院和学时数据
+      const lines = text.split('\n');
+      lines.forEach(line => {
+        DEFAULT_COLLEGES.forEach(c => {
+          if (line.includes(c.name)) {
+            const nums = line.match(/\d+/g);
+            if (nums && nums.length >= 2) {
+              c.totalHours = parseInt(nums[nums.length - 2]) || c.totalHours;
+              c.internshipHours = parseInt(nums[nums.length - 1]) || c.internshipHours;
+            }
+          }
+        });
+      });
+    }
+
+    // 导出 Excel
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      // 学院明细
+      const detailData = collegeResults.value.map(r => ({
+        '学院名称': r.name, '教师总数': r.totalTeachers, '科研参与人数': r.researchParticipants,
+        '冲抵学时': r.researchOffset, '外请学时': r.externalHours, '外请缺口': r.gap,
+        '需外请教师数': r.externalTeachers, '人均授课学时': r.avgTeachHours
+      }));
+      const ws1 = XLSX.utils.json_to_sheet(detailData);
+      XLSX.utils.book_append_sheet(wb, ws1, '学院明细');
+      // 历史记录
+      if (history.length > 0) {
+        const ws2 = XLSX.utils.json_to_sheet(history);
+        XLSX.utils.book_append_sheet(wb, ws2, '历史记录');
+      }
+      XLSX.writeFile(wb, '外请教师预算_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    }
+
+    // 导出 PDF
+    function exportPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text('2025级外请教师动态预算报告', 20, 20);
+      doc.setFontSize(10);
+      doc.text('生成时间：' + new Date().toLocaleString('zh-CN'), 20, 30);
+      doc.text('外请比例：' + (params.externalRatio * 100).toFixed(0) + '%', 20, 40);
+      doc.text('科研参与比例：' + (params.researchRatio * 100).toFixed(0) + '%', 20, 48);
+      doc.text('人均冲抵：' + params.researchOffsetPerPerson + '学时', 20, 56);
+      doc.text('人均授课：' + params.teachHoursPerTeacher + '学时', 20, 64);
+      doc.text('需外请教师：' + summary.value.totalExternalTeachers + '人', 20, 72);
+      doc.text('非科研教师人均：' + summary.value.nonResearchAvg + '学时（安全线200）', 20, 80);
+      doc.text('科研覆盖率：' + summary.value.researchCoverage + '%', 20, 88);
+      doc.text('外请覆盖' + (summary.value.isExternalCoverResearch ? '≥' : '<') + '科研冲抵', 20, 96);
+      doc.text('风险等级：' + riskLevel.value.text, 20, 104);
+      // 学院数据
+      let y = 116;
+      doc.setFontSize(12);
+      doc.text('各学院明细：', 20, y);
+      y += 8;
+      doc.setFontSize(9);
+      collegeResults.value.forEach(r => {
+        if (y > 270) { doc.addPage(); y = 20; }
+        doc.text(r.name + ' | 教师:' + r.totalTeachers + ' 科研:' + r.researchParticipants + ' 冲抵:' + r.researchOffset + ' 缺口:' + r.gap + ' 外请:' + r.externalTeachers + '人', 20, y);
+        y += 6;
+      });
+      doc.save('外请教师预算报告_' + new Date().toISOString().slice(0, 10) + '.pdf');
+    }
+
+    // 窗口大小变化时重绘图表
+    window.addEventListener('resize', () => {
+      barInstance && barInstance.resize();
+      pieInstance && pieInstance.resize();
+      lineInstance && lineInstance.resize();
+    });
+
+    onMounted(async () => {
+      await nextTick();
+      initCharts();
+      // 记录初始状态
+      const rl = riskLevel.value;
+      history.push({
+        time: new Date().toLocaleString('zh-CN'),
+        externalRatio: params.externalRatio,
+        researchRatio: params.researchRatio,
+        offsetPerPerson: params.researchOffsetPerPerson,
+        teachHours: params.teachHoursPerTeacher,
+        externalTeachers: summary.value.totalExternalTeachers,
+        nonResearchAvg: summary.value.nonResearchAvg,
+        researchCoverage: summary.value.researchCoverage,
+        riskLevel: rl.class === 'high' ? 'high' : rl.class === 'medium' ? 'medium' : 'low'
+      });
+    });
+
+    return {
+      fileInput, dragover, warningMessage, warningType,
+      barChart, pieChart, lineChart,
+      params, collegeData, history, summary, collegeResults, riskLevel,
+      formatNum, onParamChange, resetParams, handleFileUpload, handleDrop, exportExcel, exportPDF
+    };
+  }
+}).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

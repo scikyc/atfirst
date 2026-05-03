@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>诊断页面</title>
+<link rel="stylesheet" href="libs/element-plus.css">
+</head>
+<body>
+<div id="app">
+  <h2>🔍 系统诊断</h2>
+  
+  <h3>1. 库加载状态</h3>
+  <ul id="lib-status"></ul>
+  
+  <h3>2. Element Plus 组件测试</h3>
+  <el-button type="primary">按钮 OK</el-button>
+  <el-alert title="警报组件 OK" type="success" style="margin-top:10px"></el-alert>
+  
+  <h3 style="margin-top:20px">3. 如果看到以上内容，说明库加载正常</h3>
+  <p>如果页面空白或有错误，请查看浏览器控制台 (F12)</p>
+</div>
+
+<script src="libs/vue.global.prod.js"></script>
+<script>window.Vue = Vue;</script>
+<script src="libs/element-plus.full.min.js"></script>
+<script src="libs/echarts.min.js"></script>
+
+<script>
+// 检查所有库
+var libs = [
+  {name: 'Vue', check: function(){ return typeof Vue !== 'undefined' }},
+  {name: 'Vue.version', check: function(){ return Vue && Vue.version ? Vue.version : false }},
+  {name: 'window.Vue', check: function(){ return typeof window.Vue !== 'undefined' }},
+  {name: 'ElementPlus', check: function(){ return typeof ElementPlus !== 'undefined' }},
+  {name: 'echarts', check: function(){ return typeof echarts !== 'undefined' }},
+];
+
+var ul = document.getElementById('lib-status');
+libs.forEach(function(lib) {
+  var li = document.createElement('li');
+  var result = lib.check();
+  var status = result === true ? '✅ OK' : result ? '✅ v' + result : '❌ 未加载';
+  li.textContent = lib.name + ': ' + status;
+  li.style.color = result ? 'green' : 'red';
+  ul.appendChild(li);
+});
+
+// 如果 Vue 没加载，显示错误
+if (typeof Vue === 'undefined') {
+  document.getElementById('app').innerHTML = 
+    '<h2 style="color:red">❌ Vue 未加载！</h2>' +
+    '<p>请检查 libs/vue.global.prod.js 文件</p>' +
+    '<p>浏览器控制台可能有更多错误信息 (按 F12)</p>';
+}
+
+// 如果 ElementPlus 没加载
+if (typeof ElementPlus === 'undefined') {
+  var p = document.createElement('p');
+  p.style.color = 'red';
+  p.textContent = '❌ ElementPlus 未加载！';
+  document.getElementById('app').appendChild(p);
+}
+</script>
+
+<script>
+// Mount Vue app
+try {
+  var app = Vue.createApp({});
+  app.use(ElementPlus);
+  app.mount('#app');
+  console.log('✅ Vue app mounted successfully');
+} catch(e) {
+  console.error('❌ Vue mount error:', e);
+  document.body.innerHTML = 
+    '<div style="padding:30px;font-family:sans-serif;">' +
+    '<h2 style="color:red">❌ Vue 挂载失败</h2>' +
+    '<p>错误: ' + e.message + '</p>' +
+    '<p>请查看浏览器控制台 (F12) 获取详情</p>' +
+    '</div>';
+}
+</script>
+</body>
+</html>

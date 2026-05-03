@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Library Test</title>
+<link rel="stylesheet" href="element-plus.css">
+</head>
+<body>
+<div id="app">
+  <h1>Library Loading Test</h1>
+  <p>Vue: <span id="vue-status">checking...</span></p>
+  <p>Vue version: <span id="vue-ver">-</span></p>
+  <p>ElementPlus: <span id="ep-status">checking...</span></p>
+  <p>ECharts: <span id="echarts-status">checking...</span></p>
+  <p>XLSX: <span id="xlsx-status">checking...</span></p>
+  <p>jsPDF: <span id="jspdf-status">checking...</span></p>
+  
+  <el-button type="primary" id="ep-btn" style="display:none">Element Plus Button</el-button>
+</div>
+
+<script src="vue.global.prod.js"></script>
+<script src="element-plus.full.min.js"></script>
+<script src="echarts.min.js"></script>
+<script src="xlsx.full.min.js"></script>
+<script src="mammoth.browser.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
+
+<script>
+document.getElementById('vue-status').textContent = typeof Vue !== 'undefined' ? 'OK' : 'FAIL';
+document.getElementById('vue-ver').textContent = Vue ? Vue.version || 'unknown' : 'N/A';
+document.getElementById('ep-status').textContent = typeof ElementPlus !== 'undefined' ? 'OK' : 'FAIL';
+document.getElementById('echarts-status').textContent = typeof echarts !== 'undefined' ? 'OK' : 'FAIL';
+document.getElementById('xlsx-status').textContent = typeof XLSX !== 'undefined' ? 'OK' : 'FAIL';
+document.getElementById('jspdf-status').textContent = typeof jspdf !== 'undefined' ? 'OK' : 'FAIL';
+
+// Try to mount Element Plus
+try {
+  const { createApp, ref } = Vue;
+  const app = createApp({
+    setup() {
+      const msg = ref('Element Plus works!');
+      return { msg };
+    },
+    template: '<el-alert :title="msg" type="success" style="margin-top:20px"></el-alert>'
+  });
+  app.use(ElementPlus);
+  app.mount('#app');
+  document.getElementById('ep-btn').style.display = 'inline-block';
+} catch(e) {
+  document.getElementById('vue-status').textContent = 'Error: ' + e.message;
+}
+</script>
+</body>
+</html>
